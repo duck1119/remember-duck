@@ -1,36 +1,30 @@
 # 記得鴨 🐤
 
-繁體中文、手機優先的待辦／打卡／備忘錄 PWA。
+繁體中文、手機優先的代辦／打卡／備忘錄 PWA。
 
-## 立即試用
+## 使用與部署
 
-把檔案全部放進同一個資料夾，經由 HTTP 網頁伺服器開啟 `index.html`。未設定 Firebase 時，可以點「先試用看看」；資料保存在這台裝置的瀏覽器 `localStorage`。
+- 正式網站：https://duck1119.github.io/remember-duck/
+- 使用 Google 帳號登入；不提供本機訪客試用模式，也不自動新增範例資料。
+- GitHub Pages 由 `main` 分支根目錄部署。iPhone Safari 可透過分享選單「加入主畫面」。
+- 本機開發：在專案根目錄執行 `python3 -m http.server 8000`，開啟 http://localhost:8000/。Google 登入需要已授權的測試網域；不得為測試任意修改正式 Firebase 設定。
 
-## 部署 GitHub Pages
+## Firebase 與資料
 
-1. 建立 GitHub repository，將本資料夾內的**所有檔案**上傳到 repository 根目錄。
-2. Settings → Pages → Build and deployment → Deploy from a branch，選擇 `main` 與 `/ (root)`，儲存。
-3. 等 GitHub Pages 網址發布後，使用該 HTTPS 網址開啟網站。
-4. 手機 Safari 或 Chrome 可透過分享／瀏覽器選單「加入主畫面」。
+- Firebase Google Authentication；Firestore 路徑為 `users/{uid}/data/{todos|habits|memos|profile}`。
+- 保留既有 `v` 資料欄位；交易合併單筆資料或欄位的差異。新增的 `syncOps`、`syncRevision` 為同步去重與版本輔助欄位。
+- 不將暫時讀不到的雲端文件初始化為空白，不以文字內容清除範例資料。
+- 離線變更依 UID 保存在本機待同步佇列，恢復連線後重試。首次登入或沒有可用快取時須連線；離線可用性仍受瀏覽器儲存空間與登入狀態影響。
+- 不同項目與不同欄位的修改以交易合併；同一欄位同時修改仍以最後成功交易為準，已刪除項目不由舊編輯復活。舊版客戶端仍可能整份覆寫，因此建議先更新所有裝置。
+- 舊版本機資料鍵保持原樣，不自動將可能不完整的舊快取覆寫至雲端。
+- 頭像提供鴨鴨女孩、預設鴨鴨、印章及上傳照片；背景圖片不是頭像選項。
+- 使用者中心提供 JSON 備份與還原。還原會在確認後替換目前已載入的資料，並以差異同步；其他裝置尚未載入的新增資料不會被盲目清除。還原前請先備份。
+- 不提交服務帳號私鑰；Firebase 設定與 Firestore Rules 未經明確需求不得修改。
 
-## 啟用 Firebase
+## PWA 與開發測試
 
-1. 建立 Firebase 專案並新增 Web App。
-2. Firebase Authentication → Sign-in method → 啟用 **Google** 登入。
-3. Authentication → Settings → Authorized domains → 加入你的 `帳號.github.io` （依實際使用的網域設定）。
-4. Firestore Database → 建立資料庫，在「Rules」貼入 `firestore.rules` 的內容並發布。
-5. 把 Firebase 專案提供的 `firebaseConfig` 值填入 `firebase-config.js` 內對應的欄位。
-6. 重新部署；登入後使用 Firestore `users/{uid}/data/{todos|habits|memos|profile}` 同步。
-
-Firebase CDN JS 模組在首次載入時需要網路；離線快取為網路優先，Google 登入仍須連線。Firestore 的 `persistentLocalCache` 會嘗試啟用持久化快取，無法啟用時會退回一般快取。
-
-## 圖片替換
-
-- `bg.svg` 是目前的**示意池塘背景**。若有你的正式 `bg.jpg`，直接放在同一資料夾，網頁會自動優先使用它。
-- `stamp.png` 是示意打卡鴨印章，可用你的正式檔案直接覆蓋。
-- 頭像目前有預設 SVG、印章圖、池塘背景及上傳自己的照片；「鴨鴨女孩」線稿原圖尚未提供，可在 HTML 的頭像選項替換。
-- `icon-192.png`、`icon-512.png`、`apple-touch-icon.png` 是預設 PWA 圖示。
-
-## 備份與注意
-
-鴨鴨中心可匯出 JSON，或匯入 JSON 取代現有資料。首次登入 Firestore 若尚無資料會初始化範例資料。請先做好備份再還原。請勿將私密 API 密鑰或服務帳號私鑰放入前端；Firebase 網頁應用的 public config 是一般客戶端設定，資料存取由 Firestore Rules 保護。
+- Service Worker 快取版本：`remember-duck-v5`；每次修改部署用前端資源時調升版本。
+- 靜態資源為網路優先，固定版本 Firebase SDK 可快取；Google 首次登入仍需網路。
+- Node.js 18+：在專案根目錄執行 `node tests/regression.cjs`。涵蓋 JavaScript 語法、資料合併、交易重試、登入與表單狀態、離線操作、刪除確認、PWA 模擬等十組測試。
+- 模擬測試不等同真實 Google 登入、正式 Firestore、iPhone Safari 或跨裝置的實際驗證。
+- 開發規範詳見 `AGENTS.md`。
