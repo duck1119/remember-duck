@@ -40,14 +40,15 @@
 - `manifest.webmanifest`：PWA 安裝資訊。
 - `README.md`：原有專案說明；若行為變更，需同步檢查內容是否過時。
 
-## v5 同步與安全注意事項
+## 同步與安全注意事項（v5 起，v6 修正表單）
 - `sync-core.js` 負責單筆／欄位差異、合併及 Firestore 交易；維持既有 `v` 欄位，新增 `syncOps`（有界操作去重記錄）及 `syncRevision` 輔助欄位。
 - 未確認不存在的文件不得自動初始化為空；讀取失敗不得清空使用者資料。
 - 未同步操作依 UID 隔離保存及重試；不得依文字內容自動清除範例資料。
 - 同一欄位並行修改仍以最後成功交易為準；舊版客戶端應更新，避免整份覆寫。
 - 舊版本機快取保持原樣，不應自動覆寫雲端。
-- `tests/regression.cjs` 提供十組語法與模擬回歸測試，執行 `node tests/regression.cjs`。
-- 新增代辦跳回登入頁的回報已針對登入初始化、表單提交與同步隔離改善；實際 iPhone Safari、Google 登入、正式 Firestore 與跨裝置實測仍需完成，不可宣稱已全面驗證。
+- `tests/regression.cjs` 提供語法與模擬回歸測試，執行 `node tests/regression.cjs`。
+- v6 修正表單 DOM 命名衝突：隱藏欄位不得使用會遮蔽 HTMLFormElement 屬性的名稱（如 id、submit、action、method）；提交事件應以 getAttribute('id') 辨識表單，並在處理資料前 preventDefault()。代辦、習慣、備忘均須測試新增及編輯。
+- Chromium 已重現舊版表單 ID 遮蔽，驗證屬性取值與攔截提交；iPhone Safari、正式 Firestore 與跨裝置實測仍需另外完成。
 
 ## 建議測試清單
 - Google 登入／登出、重新整理後登入保留、Safari Popup/Redirect。

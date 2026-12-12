@@ -50,7 +50,7 @@ async function runTests(core,html,sw,URLImpl){
       const s=subs.get(path(uid,kind));assert(s,'Missing listener '+kind);
       s.next({exists:()=>value!==undefined,data:()=>({v:S.copy(value),...metadata}),metadata:{fromCache,hasPendingWrites:false}});
     }
-    function submit(values){api.onSubmit({target:{id:'todo-form',values},preventDefault:()=>formPrevented++})}
+    function submit(values,formId='todo-form'){const target={id:{name:'id',value:values.recordId||''},getAttribute:name=>name==='id'?formId:null,values};api.onSubmit({target,preventDefault:()=>formPrevented++})}
     function click(action,id,date){api.onClick({target:{id:'',closest:()=>({dataset:{action,id,date}})}})}
     return {...api,nav,dom,events,subs,emit,submit,click,formPrevented:()=>formPrevented,confirm:v=>{confirmed=v}};
   }
@@ -80,7 +80,7 @@ async function runTests(core,html,sw,URLImpl){
   assert(!time.hidden&&!hour.disabled&&!minute.disabled,'Unchecking all-day reveals time inputs');
   A.onChange({target:{name:'allDay',checked:true,form:{querySelector:()=>time,elements:{hour,minute}}}});
   assert(time.hidden&&hour.disabled&&minute.disabled,'Checking all-day hides time inputs');
-  pass('Todo submit, login state, all-day, 24-hour boundaries and dates');
+  pass('Todo submit, login state, all-day, 24-hour boundaries and dates (including shadowed form.id)');
   equal(A.state.session.queue.length,3,'Offline operations queued');
   const B=app(false);B.handleAuth({uid:'alice',displayName:'Alice'});
   assert(B.state.ready&&B.state.todos.length===4,'Reload restores cache and pending changes');
@@ -116,6 +116,22 @@ async function runTests(core,html,sw,URLImpl){
   assert(B.state.habits[0].checks.includes(date),'Cancelled check-in removal retains date');
   B.confirm(true);B.changeDay('h',date);assert(!B.state.habits[0].checks.includes(date),'Confirmed check-in removal');
   pass('Single/bulk deletion, check-in cancellation and backup validation');
+  // Form id property can be shadowed by a named input in a real browser.
+  const D=app(false);D.handleAuth({uid:'forms',displayName:'Forms'});
+  for(const k of S.KINDS)D.emit('forms',k,k==='profile'?{name:'Forms',categories:[]}:[]);
+  D.submit({text:'新增代辦',date:'2026-12-13',allDay:'on'},'todo-form');
+  D.submit({recordId:D.state.todos[0].id,text:'編輯代辦',date:'2026-12-14',hour:'14',minute:'30'},'todo-form');
+  equal(D.state.todos.length,1,'Todo edit must not duplicate');equal(D.state.todos[0].text,'編輯代辦','Todo edit persists');
+  D.submit({name:'新增習慣',goal:'喝水',weekly:'7'},'habit-form');
+  D.submit({recordId:D.state.habits[0].id,name:'編輯習慣',goal:'喝水',weekly:'5'},'habit-form');
+  equal(D.state.habits.length,1,'Habit edit must not duplicate');equal(D.state.habits[0].name,'編輯習慣','Habit edit persists');
+  D.submit({title:'新增備忘',content:'內容',category:'未分類'},'memo-form');
+  D.submit({recordId:D.state.memos[0].id,title:'編輯備忘',content:'新內容',category:'未分類'},'memo-form');
+  equal(D.state.memos.length,1,'Memo edit must not duplicate');equal(D.state.memos[0].title,'編輯備忘','Memo edit persists');
+  equal(D.formPrevented(),6,'All six create/edit submissions must be prevented');
+  assert(D.state.ready&&D.state.currentUser.uid==='forms','All forms retain login');
+  assert(!html.includes('name="id"'),'No form controls shadow form.id');
+  pass('All three forms create/edit and prevent navigation with shadowed form.id');
   // Popup and redirect fallback are mocked; never use real Google credentials.
   const C=app();C.state.authLoading=false;let redirect=0;
   C.state.fb.a={GoogleAuthProvider:class{},signInWithPopup:async()=>{throw {code:'auth/popup-blocked'}},signInWithRedirect:async()=>{redirect++}};
@@ -127,13 +143,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4'],'Only app old cache removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
