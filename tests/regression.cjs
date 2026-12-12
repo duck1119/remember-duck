@@ -8,6 +8,8 @@ async function runTests(core,html,sw,URLImpl){
   const w={};new Function('window',core)(w);const S=w.RememberDuckSync;
   const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
   new Function(code);new Function(sw);pass('JavaScript syntax: app, sync-core, SW');
+  assert(html.includes('<span class="app-brand-name">記得鴨</span>'),'App header displays visible name');
+  pass('Visible app header name');
   const a={id:'a',text:'A',done:false},b={id:'b',text:'B',done:false},c={id:'c',text:'C',done:false};
   equal(S.applyPatch([a,c],S.makePatch('todos',[a],[a,b])),[a,c,b],'Concurrent add preserves remote item');
   const edit=S.makePatch('todos',[a],[{...a,text:'edited'}]);
@@ -143,13 +145,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
