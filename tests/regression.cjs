@@ -41,19 +41,19 @@ async function runTests(core,html,sw,URLImpl){
   const storage={get length(){return storageMap.size},key:i=>[...storageMap.keys()][i],getItem:k=>storageMap.get(k)??null,setItem:(k,v)=>storageMap.set(k,v),removeItem:k=>storageMap.delete(k)};
   function app(online=true){
     const dom=new Map(),events={};
-    const doc={querySelector:q=>{if(!dom.has(q))dom.set(q,{innerHTML:'',textContent:'',hidden:false});return dom.get(q)},querySelectorAll:()=>[],addEventListener:()=>{},activeElement:null};
+    const doc={querySelector:q=>{if(!dom.has(q))dom.set(q,{innerHTML:'',textContent:'',hidden:false});return dom.get(q)},querySelectorAll:()=>[],addEventListener:()=>{},activeElement:null,createElement:tag=>{if(tag!=='canvas')throw Error('Unexpected element '+tag);return {getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,NEW'}}};
     const nav={onLine:online},win={RememberDuckSync:S,FIREBASE_CONFIG:{apiKey:'mock',authDomain:'mock',projectId:'mock',appId:'mock'},addEventListener:(k,fn)=>events[k]=fn};
     const subs=new Map(),f={...F,onSnapshot:(key,options,next,error)=>{subs.set(key,{next,error});return()=>subs.delete(key)}};
     let confirmed=true,formPrevented=0;
-    const run=new Function('window','document','navigator','localStorage','setTimeout','clearTimeout','setInterval','FormData','confirm','console','location',code.replace(/render\(\);firebaseInit\(\);\s*$/,'')+'\nrender=()=>{};return {state,handleAuth,onSubmit,onChange,onClick,flushPending,loginHTML,changed,safeBackup,changeDay,signIn,logout};');
-    const api=run(win,doc,nav,storage,()=>1,()=>{},()=>{},class{constructor(form){this.values=form.values}get(k){return this.values[k]??null}},()=>confirmed,{warn:()=>{}},{protocol:'https:'});
+    const run=new Function('window','document','navigator','localStorage','setTimeout','clearTimeout','setInterval','FormData','confirm','console','location','URL','Image',code.replace(/render\(\);firebaseInit\(\);\s*$/,'')+'\nrender=()=>{};return {state,handleAuth,onSubmit,onChange,onClick,flushPending,loginHTML,changed,safeBackup,changeDay,signIn,logout,renderTodo,renderProfile,renderAvatarOptions,formatTodoDate,today,selected:()=>selectedDate};');
+    const api=run(win,doc,nav,storage,()=>1,()=>{},()=>{},class{constructor(form){this.values=form.values}get(k){return this.values[k]??null}},()=>confirmed,{warn:()=>{}},{protocol:'https:'},{createObjectURL:()=> 'blob:mock',revokeObjectURL(){}},class{constructor(){this.naturalWidth=100;this.naturalHeight=100}set src(v){this.onload()}});
     api.state.fb={f,db:null};
     function emit(uid,kind,value,fromCache=false,metadata={}){
       const s=subs.get(path(uid,kind));assert(s,'Missing listener '+kind);
       s.next({exists:()=>value!==undefined,data:()=>({v:S.copy(value),...metadata}),metadata:{fromCache,hasPendingWrites:false}});
     }
     function submit(values,formId='todo-form'){const target={id:{name:'id',value:values.recordId||''},getAttribute:name=>name==='id'?formId:null,values};api.onSubmit({target,preventDefault:()=>formPrevented++})}
-    function click(action,id,date){api.onClick({target:{id:'',closest:()=>({dataset:{action,id,date}})}})}
+    function click(action,id,date,value){api.onClick({target:{id:'',closest:()=>({dataset:{action,id,date,value}})}})}
     return {...api,nav,dom,events,subs,emit,submit,click,formPrevented:()=>formPrevented,confirm:v=>{confirmed=v}};
   }
   let A=app(false);
@@ -134,6 +134,56 @@ async function runTests(core,html,sw,URLImpl){
   assert(D.state.ready&&D.state.currentUser.uid==='forms','All forms retain login');
   assert(!html.includes('name="id"'),'No form controls shadow form.id');
   pass('All three forms create/edit and prevent navigation with shadowed form.id');
+  // Date text opens a native date control in a sheet, without an input box on the page.
+  const E=app(false);E.handleAuth({uid:'date-avatar',displayName:'Duck'});
+  const photo='data:image/jpeg;base64,OLD';
+  const profile={name:'Duck',avatar:'custom',customAvatar:photo,categories:['生活'],completedTodos:3};
+  for(const k of S.KINDS)E.emit('date-avatar',k,k==='profile'?profile:k==='todos'?[{...a,date:'2026-12-13'}]:[]);
+  E.click('pickTodoDate');
+  assert(E.dom.get('#modal-root').innerHTML.includes('id="todo-date-picker"'),'Text opens date picker');
+  E.dom.set('#todo-date-picker',{value:'2026-12-13'});
+  E.click('applyTodoDate');
+  equal(E.selected(),'2026-12-13','Confirm selected date');
+  assert(E.renderTodo().includes('>2026年12月13日</button>'),'Date is formatted as visible Chinese text');
+  assert(!E.renderTodo().includes('type="date"'),'No date input displayed on main todo page');
+  E.click('shiftDate',undefined,undefined,'1');equal(E.selected(),'2026-12-14','Next day');
+  E.click('shiftDate',undefined,undefined,'-1');equal(E.selected(),'2026-12-13','Previous day');
+  E.click('pickTodoDate');E.dom.get('#todo-date-picker').value='2026-02-30';E.click('applyTodoDate');
+  equal(E.selected(),'2026-12-13','Invalid date rejected');
+  E.click('close');equal(E.selected(),'2026-12-13','Cancel preserves selected date');
+  E.click('todayDate');equal(E.selected(),E.today(),'Return to today');
+  equal(E.state.session.queue.length,0,'Date navigation does not write user data');
+  pass('Date text, date picker confirm/cancel, invalid date, arrows and today');
+  const countDelete=()=>E.renderAvatarOptions().split('data-action="deleteCustomAvatar"').length-1;
+  equal(countDelete(),1,'Only custom avatar has delete button');
+  assert(E.renderProfile().includes('id="avatar-upload"'),'Upload input remains');
+  E.click('deleteCustomAvatar');
+  assert(E.dom.get('#modal-root').innerHTML.includes('確認刪除頭像'),'Avatar delete confirmation visible');
+  equal(E.state.profile.customAvatar,photo,'No deletion before confirmation');
+  E.click('close');equal(E.state.profile.customAvatar,photo,'Cancel retains image');
+  equal(E.state.session.queue.length,0,'Cancel does not write data');
+  E.click('deleteCustomAvatar');E.click('confirmDelete');
+  equal(E.state.profile.customAvatar,'','Image cleared');equal(E.state.profile.avatar,'girl','Selected custom avatar falls back to girl');
+  equal(countDelete(),0,'No delete button when photo absent');
+  equal(E.state.session.queue.length,1,'Exactly one profile mutation queued');
+  equal(E.state.session.queue[0].patch.kind,'profile','Only profile is modified');
+  equal(E.state.profile.name,'Duck','Name preserved');equal(E.state.profile.completedTodos,3,'Stats preserved');
+  E.click('deleteCustomAvatar');E.click('confirmDelete');equal(E.state.session.queue.length,1,'No deletion for missing custom avatar');
+  db.set(path('date-avatar','profile'),{v:profile});
+  E.nav.onLine=true;await E.flushPending(E.state.session);
+  equal(db.get(path('date-avatar','profile')).v.customAvatar,'','Firestore mock image removed');
+  equal(db.get(path('date-avatar','profile')).v.avatar,'girl','Firestore mock selected avatar reset');
+  assert(db.get(path('date-avatar','profile')).v.name==='Duck'&&db.get(path('date-avatar','profile')).v.completedTodos===3,'Unrelated profile fields retained');
+  assert(!writes.includes(path('date-avatar','todos'))&&!writes.includes(path('date-avatar','habits'))&&!writes.includes(path('date-avatar','memos')),'No unrelated documents written');
+  pass('Custom avatar confirmation, cancellation, fallback, conditional button and profile-only sync');
+  E.nav.onLine=false;
+  await E.onChange({target:{id:'avatar-upload',files:[{type:'image/jpeg'}]}});
+  equal(E.state.profile.customAvatar,'data:image/jpeg;base64,NEW','Reupload stores new image');
+  equal(E.state.profile.avatar,'custom','Reupload selects custom photo');equal(countDelete(),1,'Reuploaded photo has delete button');
+  E.click('avatar',undefined,undefined,'stamp');E.click('deleteCustomAvatar');E.click('confirmDelete');
+  equal(E.state.profile.avatar,'stamp','Removing unselected custom photo preserves selected default');
+  equal(countDelete(),0,'No delete button for preset');
+  pass('Avatar reupload and deleting unselected custom photo');
   // Popup and redirect fallback are mocked; never use real Google credentials.
   const C=app();C.state.authLoading=false;let redirect=0;
   C.state.fb.a={GoogleAuthProvider:class{},signInWithPopup:async()=>{throw {code:'auth/popup-blocked'}},signInWithRedirect:async()=>{redirect++}};
@@ -145,13 +195,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
