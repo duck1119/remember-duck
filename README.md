@@ -23,7 +23,7 @@
 
 ## PWA 與開發測試
 
-- Service Worker 快取版本：`remember-duck-v17`；每次修改部署用前端資源時調升版本。
+- Service Worker 快取版本：`remember-duck-v18`；每次修改部署用前端資源時調升版本。
 - 靜態資源為網路優先，固定版本 Firebase SDK 可快取；Google 首次登入仍需網路。
 - Node.js 18+：在專案根目錄執行 `node tests/regression.cjs`。涵蓋 JavaScript 語法、資料合併、交易重試、登入與表單狀態、DOM 表單命名衝突、離線操作、刪除確認及 PWA 模擬測試。
 - 模擬測試不等同真實 Google 登入、正式 Firestore、iPhone Safari 或跨裝置的實際驗證。
@@ -42,4 +42,3 @@
 
 新增習慣、新增備忘與新增代辦按鈕統一置於各頁標題右上角，備忘搜尋列獨立占滿可用寬度。
 
-意見箱位於鴨鴨中心。收件信箱尚未設定，寄送按鈕暫停；若採 mailto 方式，收件地址會公開且需由使用者在郵件 App 確認寄出。自動寄信需另設服務端或表單服務，不得將郵件密鑰放入前端。
