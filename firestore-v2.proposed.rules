@@ -1,0 +1,23 @@
+// PROPOSAL ONLY — do not publish before the v2 client is ready.
+// Existing rules remain unchanged in production.
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+  function listKind(kind) { return kind in ['todos','habits','memos']; }
+  function marker(uid,kind) { return /databases/$(database)/documents/users/$(uid)/migrationV2/$(kind); }
+  match /users/{uid}/data/{docId} {
+   allow read: if owner(uid) && (listKind(docId) || docId == 'profile');
+   allow write: if owner(uid) && (docId == 'profile' || (listKind(docId) && !existsAfter(marker(uid,docId))));
+  }
+  match /users/{uid}/migrationV2/{kind} {
+   allow read: if owner(uid) && listKind(kind);
+   allow create: if owner(uid) && listKind(kind) && request.resource.data.version == 2 && request.resource.data.complete == true && request.resource.data.count is int && request.resource.data.count >= 0 && request.resource.data.count <= 400;
+  }
+  match /users/{uid}/{kind}/{id} {
+   allow read: if owner(uid) && listKind(kind);
+   allow create, update: if owner(uid) && listKind(kind) && existsAfter(marker(uid,kind)) && request.resource.data.v.id == id && request.resource.data.position is int;
+   allow delete: if owner(uid) && listKind(kind) && exists(marker(uid,kind));
+  }
+ }
+}
