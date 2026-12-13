@@ -1,4 +1,4 @@
-const CACHE='remember-duck-v11';
+const CACHE='remember-duck-v12';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./firebase-config.js','./sync-core.js','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./bg.svg','./bg.jpg','./logo.png','./avatar-girl.png','./avatar-pond.jpg','./stamp.png'];
 const SDK=['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(name=>'https://www.gstatic.com/firebasejs/11.10.0/'+name);
 const sdkURL=url=>url.origin==='https://www.gstatic.com'&&url.pathname.startsWith('/firebasejs/11.10.0/')&&url.pathname.endsWith('.js')&&!url.search;

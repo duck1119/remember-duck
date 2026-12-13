@@ -20,6 +20,11 @@ async function runTests(core,html,sw,URLImpl){
   assert(html.includes('.habit-screen>.habit-add{width:min(100%,320px);justify-self:start}'),'Habit add button width capped');
   assert(html.includes('.masonry{columns:2;column-gap:11px}'),'Original mobile memo layout retained');
   pass('Three-column tablet/desktop layouts and compact habit add button');
+  assert(html.includes('#pet-duck{-webkit-tap-highlight-color:transparent'),'Safari duck tap highlight disabled');
+  assert(html.includes('#pet-duck:focus:not(:focus-visible){outline:none}'),'Touch focus ring suppressed while keyboard focus retained');
+  assert(html.includes('.duck.jump svg{animation:duck-pat')&&!html.includes('.duck.jump{animation:'),'Tap animation leaves floating button animation intact');
+  assert(html.includes('if(!b.classList.contains(\'jump\'))'),'Repeated taps do not queue conflicting animation resets');
+  pass('Duck tap highlight and stable animation styles');
   const a={id:'a',text:'A',done:false},b={id:'b',text:'B',done:false},c={id:'c',text:'C',done:false};
   equal(S.applyPatch([a,c],S.makePatch('todos',[a],[a,b])),[a,c,b],'Concurrent add preserves remote item');
   const edit=S.makePatch('todos',[a],[{...a,text:'edited'}]);
@@ -221,6 +226,16 @@ async function runTests(core,html,sw,URLImpl){
   equal(db.get(path('categories','profile')).v.categories,['工作'],'Category sync');
   equal(db.get(path('categories','memos')).v,[{...note,category:'未分類'}],'Memo sync');
   pass('Category order, rename, reserved names, confirmation, draft selection and sync');
+  const P=app(false);
+  const q=P.dom.get('#quote')||{textContent:''};P.dom.set('#quote',q);
+  const classes=new Set();let starts=0;
+  const duck={dataset:{action:'duck'},classList:{contains:k=>classes.has(k),add:k=>{starts++;classes.add(k)},remove:k=>classes.delete(k)}};
+  const tap=()=>P.onClick({target:{id:'pet-duck',closest:()=>duck}});
+  tap();const first=q.textContent;tap();const second=q.textContent;tap();
+  assert(first&&second&&first!==second&&second!==q.textContent,'Each tap changes quote');
+  equal(starts,1,'Rapid taps start only one animation');
+  equal(P.state.currentUser,null,'Duck tap does not alter login');
+  pass('Duck rapid taps change quotes without restarting the animation');
   // Popup and redirect fallback are mocked; never use real Google credentials.
   const C=app();C.state.authLoading=false;let redirect=0;
   C.state.fb.a={GoogleAuthProvider:class{},signInWithPopup:async()=>{throw {code:'auth/popup-blocked'}},signInWithRedirect:async()=>{redirect++}};
@@ -232,13 +247,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
