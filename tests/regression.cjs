@@ -31,6 +31,7 @@ async function runTests(core,html,sw,URLImpl){
   assert(html.includes('.searchline{display:grid;grid-template-columns:minmax(0,1fr)'),'Memo search uses full width');
   assert(!html.includes('class="btn full mb habit-add"'),'Old habit action removed');
   assert(!html.includes('<button class="btn pink" data-action="editMemo">＋ 寫一則</button>'),'Old memo action removed');
+  assert(html.includes('data-action="editMemo">＋ 新增備忘</button>'),'Memo heading button label');
   pass('Unified compact heading actions and full-width memo search');
   assert(html.includes('#pet-duck{-webkit-tap-highlight-color:transparent'),'Safari duck tap highlight disabled');
   assert(html.includes('#pet-duck:focus:not(:focus-visible){outline:none}'),'Touch focus ring suppressed while keyboard focus retained');
@@ -259,13 +260,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','remember-duck-v15','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
