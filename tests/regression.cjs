@@ -17,7 +17,7 @@ async function runTests(core,html,sw,URLImpl){
   assert(html.includes('.habit-screen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'),'Habit desktop/tablet three-column grid');
   assert(html.includes('.memos-screen .masonry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'),'Memo desktop/tablet three-column grid');
   assert(!html.includes('.memos-screen .masonry{columns:4}'),'No four-column desktop override');
-  assert(html.includes('.habit-screen>.habit-add{width:min(100%,320px);justify-self:start}'),'Habit add button width capped');
+  assert(html.includes('.todo-heading>.todo-add{width:auto;flex-shrink:0'),'Header add buttons use compact shared sizing');
   assert(html.includes('.masonry{columns:2;column-gap:11px}'),'Original mobile memo layout retained');
   pass('Three-column tablet/desktop layouts and compact habit add button');
   assert(html.includes('<div class="todo-heading"><h2 class="section-title">我的代辦</h2><button type="button" class="btn todo-add"'),'Add todo in heading');
@@ -25,6 +25,13 @@ async function runTests(core,html,sw,URLImpl){
   assert(html.includes('.todo-screen>.todo-list{grid-column:2;grid-row:2/span 2'),'Right list aligns with date and summary');
   assert(!html.includes('.todo-screen>.segment{grid-column:2'),'No separate filter grid row');
   pass('Todo heading action and unified filter/list card layout');
+  assert(html.includes('<div class="todo-heading habit-heading"><h2 class="section-title">習慣打卡</h2><button type="button" class="btn todo-add habit-add" data-action="editHabit">'),'Habit add action moved to heading');
+  assert(html.includes('<div class="todo-heading memo-heading"><h2 class="section-title">我的備忘</h2><button type="button" class="btn pink todo-add memo-add" data-action="editMemo">'),'Memo action moved to heading with pink color');
+  assert(html.includes('.habit-screen>.habit-heading,.habit-screen>.habit-summary,.habit-screen>.empty{grid-column:1/-1'),'Habit heading spans all three columns');
+  assert(html.includes('.searchline{display:grid;grid-template-columns:minmax(0,1fr)'),'Memo search uses full width');
+  assert(!html.includes('class="btn full mb habit-add"'),'Old habit action removed');
+  assert(!html.includes('<button class="btn pink" data-action="editMemo">＋ 寫一則</button>'),'Old memo action removed');
+  pass('Unified compact heading actions and full-width memo search');
   assert(html.includes('#pet-duck{-webkit-tap-highlight-color:transparent'),'Safari duck tap highlight disabled');
   assert(html.includes('#pet-duck:focus:not(:focus-visible){outline:none}'),'Touch focus ring suppressed while keyboard focus retained');
   assert(html.includes('.duck.jump svg{animation:duck-pat')&&!html.includes('.duck.jump{animation:'),'Tap animation leaves floating button animation intact');
@@ -252,13 +259,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
