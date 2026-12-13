@@ -26,7 +26,7 @@ async function runTests(core,html,sw,URLImpl){
   assert(!html.includes('.todo-screen>.segment{grid-column:2'),'No separate filter grid row');
   pass('Todo heading action and unified filter/list card layout');
   assert(html.includes('<div class="todo-heading habit-heading"><h2 class="section-title">習慣打卡</h2><button type="button" class="btn todo-add habit-add" data-action="editHabit">'),'Habit add action moved to heading');
-  assert(html.includes('<div class="todo-heading memo-heading"><h2 class="section-title">我的備忘</h2><button type="button" class="btn pink todo-add memo-add" data-action="editMemo">'),'Memo action moved to heading with pink color');
+  assert(html.includes('<div class="todo-heading memo-heading"><h2 class="section-title">我的備忘</h2><button type="button" class="btn todo-add memo-add" data-action="editMemo">＋ 新增備忘</button>'),'Memo action uses shared yellow button and label');
   assert(html.includes('.habit-screen>.habit-heading,.habit-screen>.habit-summary,.habit-screen>.empty{grid-column:1/-1'),'Habit heading spans all three columns');
   assert(html.includes('.searchline{display:grid;grid-template-columns:minmax(0,1fr)'),'Memo search uses full width');
   assert(!html.includes('class="btn full mb habit-add"'),'Old habit action removed');
@@ -260,13 +260,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','remember-duck-v15','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','remember-duck-v15','remember-duck-v16','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','remember-duck-v12','remember-duck-v13','remember-duck-v14','remember-duck-v15'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');
