@@ -37,7 +37,10 @@ function applyFields(value,edits){
     if(!safe(k))continue;
     if(e.unset)delete out[k];
     else if(own(e,'delta'))out[k]=Math.max(0,(Number(out[k])||0)+e.delta);
-    else if(own(e,'add')){
+    else if(own(e,'rename')){
+      const [from,to]=e.rename;const list=Array.isArray(out[k])?out[k]:[];
+      out[k]=[...new Set(list.map(x=>x===from?to:x))];
+    }else if(own(e,'add')){
       out[k]=[...new Set([...(Array.isArray(out[k])?out[k]:[]).filter(x=>!e.remove.includes(x)),...e.add])];
       if(k==='checks')out[k].sort();
     }else if(own(e,'set'))out[k]=copy(e.set);
@@ -46,7 +49,7 @@ function applyFields(value,edits){
 }
 function makePatch(kind,before,after){
   if(!valid(kind,before)||!valid(kind,after))throw Error('Invalid '+kind+' data');
-  if(kind==='profile'){const edits=fields(before,after,kind);return edits.length?{kind,edits}:null}
+  if(kind==='profile'){const edits=fields(before,after,kind);const i=edits.findIndex(([k])=>k==='categories');if(i>=0){const e=edits[i][1];if(e.add?.length===1&&e.remove?.length===1&&same(before.categories.map(x=>x===e.remove[0]?e.add[0]:x),after.categories))edits[i]=['categories',{rename:[e.remove[0],e.add[0]]}]}return edits.length?{kind,edits}:null}
   const a=new Map(before.map(x=>[x.id,x])),b=new Map(after.map(x=>[x.id,x]));
   const remove=before.filter(x=>!b.has(x.id)).map(x=>x.id),add=after.filter(x=>!a.has(x.id)).map(copy),update=[];
   for(const x of after)if(a.has(x.id)){const edits=fields(a.get(x.id),x,kind);if(edits.length)update.push([x.id,edits])}

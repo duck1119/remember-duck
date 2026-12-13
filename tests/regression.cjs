@@ -49,7 +49,7 @@ async function runTests(core,html,sw,URLImpl){
     const nav={onLine:online},win={RememberDuckSync:S,FIREBASE_CONFIG:{apiKey:'mock',authDomain:'mock',projectId:'mock',appId:'mock'},addEventListener:(k,fn)=>events[k]=fn};
     const subs=new Map(),f={...F,onSnapshot:(key,options,next,error)=>{subs.set(key,{next,error});return()=>subs.delete(key)}};
     let confirmed=true,formPrevented=0;
-    const run=new Function('window','document','navigator','localStorage','setTimeout','clearTimeout','setInterval','FormData','confirm','console','location','URL','Image',code.replace(/render\(\);firebaseInit\(\);\s*$/,'')+'\nrender=()=>{};return {state,handleAuth,onSubmit,onChange,onClick,flushPending,loginHTML,changed,safeBackup,changeDay,signIn,logout,renderTodo,renderProfile,renderAvatarOptions,formatTodoDate,today,selected:()=>selectedDate};');
+    const run=new Function('window','document','navigator','localStorage','setTimeout','clearTimeout','setInterval','FormData','confirm','console','location','URL','Image',code.replace(/render\(\);firebaseInit\(\);\s*$/,'')+'\nrender=()=>{};return {state,handleAuth,onSubmit,onChange,onClick,flushPending,loginHTML,changed,safeBackup,changeDay,signIn,logout,renderTodo,renderProfile,renderAvatarOptions,formatTodoDate,memoCategories,updateMemoCategory,categoryNameError,categoryManagerHTML,today,selected:()=>selectedDate};');
     const api=run(win,doc,nav,storage,()=>1,()=>{},()=>{},class{constructor(form){this.values=form.values}get(k){return this.values[k]??null}},()=>confirmed,{warn:()=>{}},{protocol:'https:'},{createObjectURL:()=> 'blob:mock',revokeObjectURL(){}},class{constructor(){this.naturalWidth=100;this.naturalHeight=100}set src(v){this.onload()}});
     api.state.fb={f,db:null};
     function emit(uid,kind,value,fromCache=false,metadata={}){
@@ -57,7 +57,7 @@ async function runTests(core,html,sw,URLImpl){
       s.next({exists:()=>value!==undefined,data:()=>({v:S.copy(value),...metadata}),metadata:{fromCache,hasPendingWrites:false}});
     }
     function submit(values,formId='todo-form'){const target={id:{name:'id',value:values.recordId||''},getAttribute:name=>name==='id'?formId:null,values};api.onSubmit({target,preventDefault:()=>formPrevented++})}
-    function click(action,id,date,value){api.onClick({target:{id:'',closest:()=>({dataset:{action,id,date,value}})}})}
+    function click(action,id,date,value){api.onClick({target:{id:'',closest:()=>({dataset:{action,id,date,value},closest:q=>q==='#category-edit-area'?{}:null})}})}
     return {...api,nav,dom,events,subs,emit,submit,click,formPrevented:()=>formPrevented,confirm:v=>{confirmed=v}};
   }
   let A=app(false);
@@ -188,6 +188,33 @@ async function runTests(core,html,sw,URLImpl){
   equal(E.state.profile.avatar,'stamp','Removing unselected custom photo preserves selected default');
   equal(countDelete(),0,'No delete button for preset');
   pass('Avatar reupload and deleting unselected custom photo');
+  const G=app(false);G.handleAuth({uid:'categories',displayName:'Duck'});
+  const note={id:'note',title:'保留',content:'內容',category:'生活',color:'#fff0b2',pinned:true,created:1};
+  for(const k of S.KINDS)G.emit('categories',k,k==='profile'?{name:'Duck',categories:['生活','工作']}:k==='memos'?[note]:[]);
+  assert(G.categoryManagerHTML().includes('修改')&&G.categoryManagerHTML().includes('刪除'),'Category controls exist');
+  assert(G.categoryNameError('工作','生活')&&G.categoryNameError('全部','生活')&&G.categoryNameError('未分類','生活'),'Reserved and duplicate names rejected');
+  assert(!G.updateMemoCategory('未分類','別名'),'Reserved category protected');
+  assert(!G.updateMemoCategory('生活','未分類'),'Cannot rename to reserved name');
+  G.click('deleteMemoCategory',undefined,undefined,'生活');
+  assert(G.dom.get('#category-edit-area').innerHTML.includes('確定刪除'),'Confirmation shown');
+  G.click('cancelCategoryEdit');equal(G.state.memos,[note],'Cancel preserves memo');
+  G.dom.set('#memo-form [name=category]',{value:'生活'});
+  G.dom.set('#category-rename-input',{value:'日常'});
+  G.click('confirmCategoryRename',undefined,undefined,'生活');
+  equal(G.state.profile.categories,['日常','工作'],'Rename preserves category order');
+  equal(G.dom.get('#memo-form [name=category]').value,'日常','Draft selected category updated');
+  equal(G.state.memos,[{...note,category:'日常'}],'Rename preserves memo content');
+  const patch=S.makePatch('profile',{categories:['生活','工作']},{categories:['日常','工作']});
+  equal(S.applyPatch({categories:['生活','工作','其他']},patch).categories,['日常','工作','其他'],'Rename preserves remote additions');
+  G.click('deleteMemoCategory',undefined,undefined,'日常');G.click('confirmCategoryRemove',undefined,undefined,'日常');
+  equal(G.state.profile.categories,['工作'],'Delete removes category');
+  equal(G.state.memos,[{...note,category:'未分類'}],'Delete retains memo');
+  equal(G.dom.get('#memo-form [name=category]').value,'未分類','Draft category reset');
+  db.set(path('categories','profile'),{v:{name:'Duck',categories:['生活','工作']}});
+  db.set(path('categories','memos'),{v:[note]});G.nav.onLine=true;await G.flushPending(G.state.session);
+  equal(db.get(path('categories','profile')).v.categories,['工作'],'Category sync');
+  equal(db.get(path('categories','memos')).v,[{...note,category:'未分類'}],'Memo sync');
+  pass('Category order, rename, reserved names, confirmation, draft selection and sync');
   // Popup and redirect fallback are mocked; never use real Google credentials.
   const C=app();C.state.authLoading=false;let redirect=0;
   C.state.fb.a={GoogleAuthProvider:class{},signInWithPopup:async()=>{throw {code:'auth/popup-blocked'}},signInWithRedirect:async()=>{redirect++}};
@@ -199,13 +226,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');

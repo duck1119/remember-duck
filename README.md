@@ -23,7 +23,7 @@
 
 ## PWA 與開發測試
 
-- Service Worker 快取版本：`remember-duck-v9`；每次修改部署用前端資源時調升版本。
+- Service Worker 快取版本：`remember-duck-v10`；每次修改部署用前端資源時調升版本。
 - 靜態資源為網路優先，固定版本 Firebase SDK 可快取；Google 首次登入仍需網路。
 - Node.js 18+：在專案根目錄執行 `node tests/regression.cjs`。涵蓋 JavaScript 語法、資料合併、交易重試、登入與表單狀態、DOM 表單命名衝突、離線操作、刪除確認及 PWA 模擬測試。
 - 模擬測試不等同真實 Google 登入、正式 Firestore、iPhone Safari 或跨裝置的實際驗證。
@@ -31,3 +31,5 @@
 
 ## 響應式版面
 手機保留底部導覽；700px 起平板使用多欄卡片與置中視窗；1024px 起使用左側導覽。所有尺寸使用相同網址、Google 帳號與資料同步機制。
+
+備忘錄的管理分類支援重新命名（保留原排序）、確認刪除；相關備忘會更新分類，刪除分類時移至未分類，不刪除內容。
