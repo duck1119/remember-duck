@@ -14,6 +14,12 @@ async function runTests(core,html,sw,URLImpl){
   for(const cls of ['home-screen','todo-screen','habit-screen','memos-screen','profile-screen','desktop-profile'])assert(html.includes(cls),'Responsive layout class '+cls);
   assert(html.includes("classList.toggle('app-ready',!!state.ready)"),'Responsive shell limited to authenticated app');
   pass('Responsive layout hooks and mobile/tablet/desktop styles');
+  assert(html.includes('.habit-screen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'),'Habit desktop/tablet three-column grid');
+  assert(html.includes('.memos-screen .masonry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'),'Memo desktop/tablet three-column grid');
+  assert(!html.includes('.memos-screen .masonry{columns:4}'),'No four-column desktop override');
+  assert(html.includes('.habit-screen>.habit-add{width:min(100%,320px);justify-self:start}'),'Habit add button width capped');
+  assert(html.includes('.masonry{columns:2;column-gap:11px}'),'Original mobile memo layout retained');
+  pass('Three-column tablet/desktop layouts and compact habit add button');
   const a={id:'a',text:'A',done:false},b={id:'b',text:'B',done:false},c={id:'c',text:'C',done:false};
   equal(S.applyPatch([a,c],S.makePatch('todos',[a],[a,b])),[a,c,b],'Concurrent add preserves remote item');
   const edit=S.makePatch('todos',[a],[{...a,text:'edited'}]);
@@ -226,13 +232,13 @@ async function runTests(core,html,sw,URLImpl){
   const swSelf={location:{origin:'https://example.test'},registration:{scope:'https://example.test/remember-duck/'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   let installed=[];
   const mockCache={addAll:async a=>{installed=a},add:async()=>{},match:async req=>typeof req==='string'&&req==='./index.html'?{offlinePage:true}:undefined,put:async()=>{}};
-  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','unrelated-cache'],delete:async key=>removed.push(key)};
+  const mockCaches={open:async()=>mockCache,keys:async()=>['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10','remember-duck-v11','unrelated-cache'],delete:async key=>removed.push(key)};
   const ResponseMock=class{constructor(body,opts){this.body=body;this.status=opts.status}};
   new Function('self','caches','fetch','Request','Response','URL',sw)(swSelf,mockCaches,async()=>{throw Error('offline')},class{constructor(url){this.url=url}},ResponseMock,URLImpl);
   let wait;listeners.install({waitUntil:p=>wait=p});await wait;
   assert(installed.includes('./sync-core.js'),'Sync module precached');
   listeners.activate({waitUntil:p=>wait=p});await wait;
-  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9'],'Only app old caches removed');
+  equal(removed,['remember-duck-v4','remember-duck-v5','remember-duck-v6','remember-duck-v7','remember-duck-v8','remember-duck-v9','remember-duck-v10'],'Only app old caches removed');
   let response;
   listeners.fetch({request:{url:'https://example.test/remember-duck/index.html',method:'GET',mode:'navigate'},respondWith:p=>response=p});
   assert((await response).offlinePage,'Offline navigation fallback');

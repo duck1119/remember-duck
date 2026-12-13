@@ -25,11 +25,11 @@
 .todo-screen>.todo-add{grid-column:1;grid-row:4;margin:0}
 .todo-screen>.segment{grid-column:2;grid-row:2;margin:0}
 .todo-screen>.todo-list{grid-column:2;grid-row:3/span 3;margin:0;min-width:0}
-.habit-screen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start;align-items:start}
+.habit-screen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-content:start;align-items:start}
 .habit-screen>.section-title,.habit-screen>.habit-summary,.habit-screen>.habit-add,.habit-screen>.empty{grid-column:1/-1;margin:0}
-.habit-screen>.habit-card{margin:0;min-width:0}
-.memos-screen .masonry{columns:3;column-gap:16px}
-.memos-screen .memo{margin-bottom:16px;padding:18px}
+.habit-screen>.habit-add{width:min(100%,320px);justify-self:start}.habit-screen>.habit-card{margin:0;min-width:0}.habit-screen .habit-head{gap:8px}.habit-screen .stamp{width:clamp(44px,5vw,64px);height:clamp(44px,5vw,64px);min-height:44px;flex-shrink:0;font-size:12px}.habit-screen .stamp.done img{width:100%;height:100%}.habit-screen .habit-card{padding:12px}.habit-screen .weekdots,.habit-screen .calgrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}.habit-screen .daydot,.habit-screen .calgrid button{min-width:0;padding-inline:0}.habit-screen .daydot span{width:18px;height:18px}.habit-screen .duo{gap:6px}.habit-screen .duo .btn{min-width:0;padding-inline:6px;font-size:12px}
+.memos-screen .masonry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;columns:auto;align-items:start}
+.memos-screen .memo{margin:0;padding:18px;min-width:0}
 .memos-screen .memo h3{font-size:17px}
 .memos-screen .memo p{font-size:14px}
 .profile-screen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;align-content:start}
@@ -51,10 +51,9 @@
 #app.app-ready>.screen{grid-column:2;grid-row:2;padding:26px 28px 40px}
 .home-screen{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 .home-screen .pond{height:240px}
-.memos-screen .masonry{columns:3}
 .toast{bottom:28px}
 }
-@media(min-width:1300px){.memos-screen .masonry{columns:4}.home-screen .calgrid button{min-height:56px}}
+@media(min-width:1300px){.home-screen .calgrid button{min-height:56px}}
 .nav .desktop-profile{display:none}
 @media(min-width:1024px){#app.app-ready>.nav .desktop-profile{display:flex}}
 .category-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.category-heading .field{margin:0}.category-manage{border:0;background:transparent;color:var(--pinkdeep);font-size:13px;font-weight:700;padding:8px;min-height:44px}.category-panel{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:14px;background:#fffaf0}.category-panel[hidden]{display:none}.category-row{display:flex;align-items:center;gap:8px;padding:6px 0}.category-row span{flex:1;min-width:0;overflow-wrap:anywhere}.category-row button{font-size:13px;padding:6px 12px;min-height:44px}.category-panel p{font-size:13px;margin:8px 0;color:var(--brown)}</style></head><body><div id="app"></div><div id="modal-root"></div><div id="toast-root"></div>
